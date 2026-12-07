@@ -7,10 +7,10 @@ module tb_hash_table;
     logic clk;
 
     logic [31:0] data_in;
-    logic [BLOCK_LB-1:0] current_pos;
+    logic [HPOS_W-1:0] current_pos;
     logic write_en;
 
-    logic [BLOCK_LB-1:0] previous_pos;
+    logic [HPOS_W-1:0] previous_pos;
 
     initial begin 
         clk = 0;
@@ -25,7 +25,7 @@ module tb_hash_table;
         .previous_pos(previous_pos)
     );
 
-    task automatic step(input logic [31:0] d, input logic [BLOCK_LB-1:0] pos, input logic we);
+    task automatic step(input logic [31:0] d, input logic [HPOS_W-1:0] pos, input logic we);
         @(negedge clk);
         data_in     = d;
         current_pos = pos;
@@ -39,19 +39,19 @@ module tb_hash_table;
         current_pos = '0;
         write_en    = 1'b0;
 
-        step(ABCD, BLOCK_LB'(0), 1'b0);
-        step(ABCD, BLOCK_LB'(0), 1'b1); // insert ABCD @0
+        step(ABCD, HPOS_W'(0), 1'b0);
+        step(ABCD, HPOS_W'(0), 1'b1); // insert ABCD @0
 
-        step(ABCD, BLOCK_LB'(0), 1'b0); // lookup ABCD
-        assert (previous_pos == BLOCK_LB'(0)) // should get 0
+        step(ABCD, HPOS_W'(0), 1'b0); // lookup ABCD
+        assert (previous_pos == HPOS_W'(0)) // should get 0
             else $fatal(1, "lookup after insert: got %0d, expected 0", previous_pos);
 
-        step(ABCD, BLOCK_LB'(6), 1'b1); // insert ABCD @6
-        assert (previous_pos == BLOCK_LB'(0)) // should still get 0 since that was before we inserted
+        step(ABCD, HPOS_W'(6), 1'b1); // insert ABCD @6
+        assert (previous_pos == HPOS_W'(0)) // should still get 0 since that was before we inserted
             else $fatal(1, "insert must return pre-write value: got %0d, expected 0", previous_pos);
 
-        step(ABCD, BLOCK_LB'(6), 1'b0); // read ABCD (lookup)
-        assert (previous_pos == BLOCK_LB'(6)) // now get 6
+        step(ABCD, HPOS_W'(6), 1'b0); // read ABCD (lookup)
+        assert (previous_pos == HPOS_W'(6)) // now get 6
             else $fatal(1, "updated lookup: got %0d, expected 6", previous_pos);
 
         $display("tb_hash_table done.");

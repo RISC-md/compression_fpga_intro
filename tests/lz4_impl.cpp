@@ -1,87 +1,107 @@
-#include <cstdint>
+// lz4_top in software. state names = where it lives in rtl
+
+#include "lz4_impl.h"
+
+#include <algorithm>
 #include <cstring>
 
-static const uint32_t MAX_BLOCK = 65536;
-static const uint32_t HASH_BITS = 12;
-static const uint32_t HASH_SIZE = 1u << HASH_BITS;
-static const uint32_t MIN_MATCH = 4;
-static const uint32_t LAST_LITS = 5;
-static const uint32_t MF_LIMIT  = 12;
+namespace {
 
-inline uint32_t read32(const uint8_t* p) {
+const uint32_t BLOCK_SZ = 1u << 12;
+const uint32_t MAX_OFF = (1u << 12) - 1;
+const uint32_t HASH_LB = 12;
+const uint32_t MIN_MATCH = 4;
+const uint32_t LAST_LITS = 5;
+const uint32_t MF_LIMIT = 12;
+
+const uint8_t FRAME_HDR[7] = {0x04, 0x22, 0x4D, 0x18, 0x40, 0x40, 0xC0};
+
+uint32_t read32(const uint8_t* p) {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-inline uint32_t hash4(uint32_t v) {
-    return (v * 2654435761u) >> (32 - HASH_BITS);
+uint32_t hash4(uint32_t v) {
+    return (v * 2654435761u) >> (32 - HASH_LB);
 }
 
-uint32_t put_length(uint8_t* out, uint32_t op, uint32_t len) {
+void put_length(std::vector<uint8_t>& out, uint32_t len) {
     while (len >= 255) {
-        out[op++] = 255;
+        out.push_back(255);
         len -= 255;
     }
-    out[op++] = (uint8_t)len;
-    return op;
+    out.push_back((uint8_t)len);
 }
 
-uint32_t lz4_compress(const uint8_t* in, uint32_t n, uint8_t* out) {
-    static uint16_t table[HASH_SIZE];
+void put32(std::vector<uint8_t>& out, uint32_t v) {
+    for (int i = 0; i < 4; i++) out.push_back((uint8_t)(v >> (8 * i)));
+}
+
+// last seq has no match
+void put_sequence(std::vector<uint8_t>& blk, const uint8_t* lits, uint32_t lit,
+                  bool has_match, uint32_t off, uint32_t mlen) {
+    uint32_t mcode = has_match ? mlen - MIN_MATCH : 0;
+    blk.push_back((uint8_t)(((lit >= 15 ? 15 : lit) << 4) | (mcode >= 15 ? 15 : mcode)));
+    if (lit >= 15) put_length(blk, lit - 15);
+    blk.insert(blk.end(), lits, lits + lit);
+    if (!has_match) return;
+    blk.push_back((uint8_t)(off & 0xFF));
+    blk.push_back((uint8_t)(off >> 8));
+    if (mcode >= 15) put_length(blk, mcode - 15);
+}
+
+} // namespace
+
+std::vector<uint8_t> lz4_model_compress(const uint8_t* in, size_t n) {
+    static uint16_t table[1u << HASH_LB];
     memset(table, 0, sizeof(table));
 
-    uint32_t ip = 0;
-    uint32_t anchor = 0;
-    uint32_t op = 0;
+    std::vector<uint8_t> out(FRAME_HDR, FRAME_HDR + 7);
 
-    while (ip + MF_LIMIT <= n) {
-        uint32_t h = hash4(read32(in + ip));
-        uint32_t cand = table[h];
-        table[h] = (uint16_t)ip;
+    // like POS_W
+    uint32_t bs = 0;
+    while (bs < n) {
+        uint32_t end = (uint32_t)std::min<size_t>(bs + BLOCK_SZ, n);
+        std::vector<uint8_t> blk;
+        uint32_t ip = bs;
+        uint32_t anchor = bs;
 
-        bool ok = (cand < ip) && (ip - cand <= 65535) && (read32(in + cand) == read32(in + ip));
-        if (!ok) {
-            ip++;
-            continue;
+        // S_CHECK
+        while (ip + MF_LIMIT <= end) {
+            // S_SCAN0 / S_SCAN1
+            uint32_t h = hash4(read32(in + ip));
+            uint16_t off = (uint16_t)((uint16_t)ip - table[h]);
+            table[h] = (uint16_t)ip;
+            bool cand_ok = off != 0 && off <= MAX_OFF && off <= ip;
+
+            // S_MATCH0 / S_MATCH1
+            uint32_t k = 0;
+            if (cand_ok) {
+                uint32_t cand = ip - off;
+                while (ip + k + LAST_LITS < end && in[ip + k] == in[cand + k]) k++;
+            }
+
+            // S_MDONE
+            if (k < MIN_MATCH) {
+                ip++;
+                continue;
+            }
+            put_sequence(blk, in + anchor, ip - anchor, true, off, k);
+
+            // match-end insert
+            uint32_t p = ip + k - 2;
+            table[hash4(read32(in + p))] = (uint16_t)p;
+
+            ip += k;
+            anchor = ip;
         }
 
-        uint32_t limit = n - LAST_LITS;
-        uint32_t mlen = MIN_MATCH;
-        while (ip + mlen < limit && in[cand + mlen] == in[ip + mlen]) mlen++;
-
-        uint32_t lit = ip - anchor;
-        uint32_t mcode = mlen - MIN_MATCH;
-
-        out[op++] = (uint8_t)(((lit >= 15 ? 15 : lit) << 4) | (mcode >= 15 ? 15 : mcode));
-
-        if (lit >= 15) {
-            op = put_length(out, op, lit - 15);
-        }
-
-        for (uint32_t i = 0; i < lit; ++i) {
-            out[op++] = in[anchor + i];
-        }
-
-        uint32_t off = ip - cand;
-        out[op++] = (uint8_t)(off & 0xFF);
-        out[op++] = (uint8_t)(off >> 8);
-
-        if (mcode >= 15) {
-            op = put_length(out, op, mcode - 15);
-        }
-
-        ip += mlen;
-        anchor = ip;
+        // trailing lits, then S_BLKEND
+        put_sequence(blk, in + anchor, end - anchor, false, 0, 0);
+        put32(out, (uint32_t)blk.size());
+        out.insert(out.end(), blk.begin(), blk.end());
+        bs = end;
     }
 
-    uint32_t lit = n - anchor;
-    out[op++] = (uint8_t)((lit >= 15 ? 15 : lit) << 4);
-    if (lit >= 15) {
-        op = put_length(out, op, lit - 15);
-    }
-
-    for (uint32_t i = 0; i < lit; ++i) {
-        out[op++] = in[anchor + i];
-    }
-
-    return op;
+    put32(out, 0); // end mark
+    return out;
 }

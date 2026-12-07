@@ -1,3 +1,5 @@
+SHELL := /bin/bash
+
 TOP := lz4_top
 BUILD := build
 RTL_LIST := rtl.f

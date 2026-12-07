@@ -1,8 +1,9 @@
 #include "Vlz4_top.h"
 #include "verilated.h"
 #include "verilated_vcd_c.h"
+#include "lz4_impl.h"
 
-#include <lz4.h>
+#include <lz4frame.h>
 #include <iostream>
 #include <fstream>
 #include <vector>
@@ -127,17 +128,42 @@ std::vector<char> drive_verilator(const std::vector<char>& input) {
     return out;
 }
 
+// frame api, same as lz4 -d
 std::vector<char> decomp(const std::vector<char>& compressed, uint64_t sz) {
-    std::vector<char> ret(sz);
-
-    int ret_size = LZ4_decompress_safe(compressed.data(), ret.data(), compressed.size(), sz);
-    if (ret_size <= 0) {
-        std::cerr << "lz4 decompress failed\n";
-        ret.clear();
-        return ret;
+    std::vector<char> ret(sz + 1); // +1 so extra output shows up
+    LZ4F_dctx* dctx = nullptr;
+    if (LZ4F_isError(LZ4F_createDecompressionContext(&dctx, LZ4F_VERSION))) {
+        std::cerr << "lz4f context failed\n";
+        return {};
     }
 
-    ret.resize(ret_size);
+    size_t src_off = 0, dst_off = 0;
+    size_t hint = 1;
+    while (hint != 0 && src_off < compressed.size()) {
+        size_t src_n = compressed.size() - src_off;
+        size_t dst_n = ret.size() - dst_off;
+        hint = LZ4F_decompress(dctx, ret.data() + dst_off, &dst_n,
+                               compressed.data() + src_off, &src_n, nullptr);
+        if (LZ4F_isError(hint)) {
+            std::cerr << "lz4 frame decode failed: " << LZ4F_getErrorName(hint) << "\n";
+            LZ4F_freeDecompressionContext(dctx);
+            return {};
+        }
+        src_off += src_n;
+        dst_off += dst_n;
+        if (src_n == 0 && dst_n == 0) break; // no progress
+    }
+    LZ4F_freeDecompressionContext(dctx);
+
+    if (hint != 0) {
+        std::cerr << "lz4 frame truncated (decoder wants " << hint << " more bytes)\n";
+        return {};
+    }
+    if (src_off != compressed.size()) {
+        std::cerr << "trailing bytes after frame end mark\n";
+        return {};
+    }
+    ret.resize(dst_off);
     return ret;
 }
 
@@ -157,7 +183,7 @@ static bool run_case(const std::string& name, const std::vector<char>& input) {
 
     std::vector<char> back = decomp(comp, input.size());
     if (back.empty()) {
-        std::cout << "  FAIL: malformed block, liblz4 rejected it\n";
+        std::cout << "  FAIL: malformed block, liblz4 rejected the frame\n";
         return false;
     }
     if (back.size() != input.size()) {
@@ -173,6 +199,19 @@ static bool run_case(const std::string& name, const std::vector<char>& input) {
                   << ", expected " << (int)(uint8_t)input[at] << std::dec << ")\n";
         return false;
     }
+
+    // model round trips too. hw mismatch just prints
+    std::vector<uint8_t> model = lz4_model_compress((const uint8_t*)input.data(), input.size());
+    std::vector<char> model_c(model.begin(), model.end());
+    std::vector<char> model_back = decomp(model_c, input.size());
+    if (model_back.size() != input.size() ||
+        memcmp(model_back.data(), input.data(), input.size()) != 0) {
+        std::cout << "  FAIL: hardware ok, but the software model's frame doesn't round trip\n";
+        return false;
+    }
+    bool same = model_c == comp;
+    std::cout << "  model " << model.size() << " bytes"
+              << (same ? " (byte-identical to hardware)" : " (differs from hardware)") << "\n";
 
     std::cout << "  PASS\n";
     return true;
@@ -224,6 +263,30 @@ int main(int argc, char** argv) {
     cases.push_back({"random x1000", pat_random(1000, 12345)});
 
     cases.push_back({"abc cycle x999", pat_cycle(999, "abc")});
+
+    // streaming
+    cases.push_back({"block-1", pat_random(4095, 1)});
+    cases.push_back({"block", pat_cycle(4096, "hello world ")});
+    cases.push_back({"block+1", pat_cycle(4097, "hello world ")});
+    cases.push_back({"two blocks exact", pat_const(8192, 'q')});
+    cases.push_back({"all same x20000", pat_const(20000, 'A')});
+    cases.push_back({"random x20000", pat_random(20000, 777)});
+    { // repeated chunk
+        std::vector<char> unit = pat_random(3000, 4242);
+        std::vector<char> v;
+        for (int r = 0; r < 7; r++) v.insert(v.end(), unit.begin(), unit.end());
+        cases.push_back({"repeat 3000 x7", v});
+    }
+    { // text-ish
+        std::string words[] = {"the ", "quick ", "brown ", "fox ", "jumps ", "over ", "lazy ", "dog ", "\n"};
+        std::mt19937 r(5);
+        std::vector<char> v;
+        while (v.size() < 30000) {
+            const std::string& w = words[r() % 9];
+            v.insert(v.end(), w.begin(), w.end());
+        }
+        cases.push_back({"words x30000", v});
+    }
 
     { // local
         std::vector<char> v = pat_random(500, 999);
