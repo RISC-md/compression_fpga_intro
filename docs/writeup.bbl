@@ -1,0 +1,40 @@
+\begin{thebibliography}{1}
+
+\bibitem{arnold1997canterbury}
+Ross Arnold and Timothy Bell.
+\newblock A corpus for the evaluation of lossless compression algorithms.
+\newblock In {\em Proceedings of the IEEE Data Compression Conference (DCC)}, pages 201--210, 1997.
+
+\bibitem{collet2026lz4block}
+Yann Collet.
+\newblock {LZ4} block format description.
+\newblock \url{https://github.com/lz4/lz4/blob/dev/doc/lz4_Block_format.md}, October 2026.
+\newblock Last revised 2026-10-26.
+
+\bibitem{collet2026lz4frame}
+Yann Collet.
+\newblock {LZ4} frame format description.
+\newblock \url{https://github.com/lz4/lz4/blob/dev/doc/lz4_Frame_format.md}, 2026.
+
+\bibitem{ecp5ds}
+{Lattice Semiconductor}.
+\newblock {ECP5} and {ECP5-5G} family data sheet.
+\newblock \url{https://www.latticesemi.com/Products/FPGAandCPLD/ECP5}.
+
+\bibitem{nextpnr2019}
+David Shah, Eddie Hung, Clifford Wolf, Serge Bazanski, Dan Gisselquist, and Miodrag Milanovic.
+\newblock Yosys+nextpnr: An open source framework from verilog to bitstream for commercial {FPGAs}.
+\newblock In {\em Proceedings of the 27th IEEE International Symposium on Field-Programmable Custom Computing Machines (FCCM)}, pages 1--4, 2019.
+
+\bibitem{verilator}
+Wilson Snyder.
+\newblock Verilator: the fastest verilog/systemverilog simulator.
+\newblock \url{https://verilator.org}.
+\newblock Version 5.053 used in this work.
+
+\bibitem{ziv1977}
+Jacob Ziv and Abraham Lempel.
+\newblock A universal algorithm for sequential data compression.
+\newblock {\em IEEE Transactions on Information Theory}, 23(3):337--343, 1977.
+
+\end{thebibliography}

@@ -1,0 +1,41 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\citation{collet2026lz4block}
+\citation{collet2026lz4block}
+\citation{ziv1977}
+\citation{collet2026lz4frame}
+\citation{verilator}
+\citation{collet2026lz4frame}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{1}{section.1}\protected@file@percent }
+\citation{arnold1997canterbury}
+\citation{nextpnr2019}
+\citation{ecp5ds}
+\@writefile{toc}{\contentsline {section}{\numberline {2}Background: the LZ4 block format}{2}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Architecture}{2}{section.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Dataflow. The encoder is the only control-heavy block; everything else is a RAM or FIFO. The block-size side channel lets the frame writer emit a block's length \emph  {before} its body, though the length is known only after the body is produced.}}{2}{figure.1}\protected@file@percent }
+\newlabel{fig:arch}{{1}{2}{Dataflow. The encoder is the only control-heavy block; everything else is a RAM or FIFO. The block-size side channel lets the frame writer emit a block's length \emph {before} its body, though the length is known only after the body is produced}{figure.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Ring buffer.}{2}{section*.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Hash table.}{2}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Encoder.}{2}{section*.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Frame writer.}{2}{section*.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Methodology}{3}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Results}{3}{section.5}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Ratio and throughput. ``lz4/4\,KiB'' is \texttt  {liblz4} restricted to independent 4\,KiB blocks, matching our block and window budget. MB/s is at the measured 60.7\,MHz $F_{\max }$.}}{3}{table.1}\protected@file@percent }
+\newlabel{tab:ratio}{{1}{3}{Ratio and throughput. ``lz4/4\,KiB'' is \texttt {liblz4} restricted to independent 4\,KiB blocks, matching our block and window budget. MB/s is at the measured 60.7\,MHz $F_{\max }$}{table.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Compression ratio.}{3}{section*.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{A predictive cycle model.}{3}{section*.6}\protected@file@percent }
+\bibstyle{plain}
+\bibdata{refs}
+\bibcite{arnold1997canterbury}{1}
+\bibcite{collet2026lz4block}{2}
+\bibcite{collet2026lz4frame}{3}
+\bibcite{ecp5ds}{4}
+\bibcite{nextpnr2019}{5}
+\bibcite{verilator}{6}
+\bibcite{ziv1977}{7}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Left: encoder cycle accounting over the 4.04\,MB corpus. Right: post-place-and-route utilization on an ECP5-25F (CABGA381, speed grade 6); $F_{\max }$ range is over three placer seeds.}}{4}{table.2}\protected@file@percent }
+\newlabel{tab:cycles}{{2}{4}{Left: encoder cycle accounting over the 4.04\,MB corpus. Right: post-place-and-route utilization on an ECP5-25F (CABGA381, speed grade 6); $F_{\max }$ range is over three placer seeds}{table.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Conclusion}{4}{section.6}\protected@file@percent }
+\gdef \@abspage@last{4}
